@@ -9,7 +9,8 @@ local sampev = require('samp.events')
 local imgui = require('mimgui')
 local encoding = require('encoding')
 encoding.default = 'CP1251'
-local u8 = encoding.UTF8
+local u8 = function(s) return s end
+local bit = require('bit')
 
 local IFACE_LUMBER = 8
 local running = true
@@ -286,9 +287,9 @@ imgui.OnFrame(function() return true end, function()
         imgui.SetNextWindowSize(imgui.ImVec2(168, 48), imgui.Cond.Always)
         imgui.SetNextWindowPos(imgui.ImVec2(sw - 184, sh * 0.42), imgui.Cond.FirstUseEver)
         imgui.Begin('##autochop_float', nil,
-            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
-            imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoCollapse)
-        if imgui.Button(u8(autoEnabled[0] and '🪓  AUTO CHOP' or '🪓  PAUSED'), imgui.ImVec2(-1, 32)) then
+            bit.bor(imgui.WindowFlags.NoTitleBar, imgui.WindowFlags.NoResize,
+                imgui.WindowFlags.NoScrollbar, imgui.WindowFlags.NoCollapse))
+        if imgui.Button(u8(autoEnabled[0] and 'SAW  •  AUTO CHOP' or 'SAW  •  PAUSED'), imgui.ImVec2(-1, 32)) then
             menuOpen[0] = true
         end
         imgui.End()
