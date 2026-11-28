@@ -1,6 +1,6 @@
 script_name('Sawmill AutoChop Neo')
 script_author('Liberator')
-script_version('0.1.1')
+script_version('0.2.0')
 
 -- Автопиление без поиска деревьев, перемещения, тележек и прочих модулей.
 -- Использует события интерфейса лесопилки и механику попадания из SawmillBot Neo.
@@ -18,6 +18,7 @@ local menuOpen = imgui.new.bool(false)
 local autoEnabled = imgui.new.bool(true)
 local showFloating = imgui.new.bool(true)
 local timingOffset = imgui.new.int(0)
+local selectedTab = imgui.new.int(0)
 
 local st = {
     window = false,
@@ -189,111 +190,136 @@ local function uptime()
 end
 
 local function statusColor()
-    if not autoEnabled[0] then return imgui.ImVec4(0.95, 0.42, 0.35, 1) end
-    if st.window then return imgui.ImVec4(0.40, 0.88, 0.62, 1) end
-    return imgui.ImVec4(0.95, 0.72, 0.35, 1)
+    if not autoEnabled[0] then return imgui.ImVec4(0.95, 0.39, 0.35, 1) end
+    if st.window then return imgui.ImVec4(0.36, 0.91, 0.67, 1) end
+    return imgui.ImVec4(0.96, 0.73, 0.37, 1)
 end
 
 imgui.OnInitialize(function()
     local style = imgui.GetStyle()
-    style.WindowRounding = 16
-    style.ChildRounding = 12
-    style.FrameRounding = 9
-    style.PopupRounding = 10
-    style.ScrollbarRounding = 8
-    style.GrabRounding = 8
-    style.WindowBorderSize = 0
+    style.WindowRounding = 18
+    style.ChildRounding = 14
+    style.FrameRounding = 10
+    style.PopupRounding = 12
+    style.ScrollbarRounding = 9
+    style.GrabRounding = 9
+    style.WindowBorderSize = 1
     style.FrameBorderSize = 0
-    style.WindowPadding = imgui.ImVec2(16, 14)
-    style.FramePadding = imgui.ImVec2(12, 8)
-    style.ItemSpacing = imgui.ImVec2(8, 9)
+    style.WindowPadding = imgui.ImVec2(15, 14)
+    style.FramePadding = imgui.ImVec2(12, 9)
+    style.ItemSpacing = imgui.ImVec2(9, 10)
     local c, col = style.Colors, imgui.Col
-    c[col.WindowBg] = imgui.ImVec4(0.055, 0.065, 0.075, 0.98)
-    c[col.ChildBg] = imgui.ImVec4(0.085, 0.095, 0.105, 0.96)
-    c[col.PopupBg] = imgui.ImVec4(0.075, 0.085, 0.095, 1)
-    c[col.Text] = imgui.ImVec4(0.94, 0.95, 0.93, 1)
-    c[col.TextDisabled] = imgui.ImVec4(0.55, 0.59, 0.58, 1)
-    c[col.Border] = imgui.ImVec4(0.24, 0.28, 0.26, 0.45)
-    c[col.FrameBg] = imgui.ImVec4(0.13, 0.15, 0.15, 1)
-    c[col.FrameBgHovered] = imgui.ImVec4(0.19, 0.23, 0.20, 1)
-    c[col.FrameBgActive] = imgui.ImVec4(0.22, 0.29, 0.23, 1)
-    c[col.Button] = imgui.ImVec4(0.20, 0.34, 0.25, 1)
-    c[col.ButtonHovered] = imgui.ImVec4(0.27, 0.46, 0.32, 1)
-    c[col.ButtonActive] = imgui.ImVec4(0.15, 0.29, 0.20, 1)
-    c[col.Header] = imgui.ImVec4(0.17, 0.29, 0.21, 1)
-    c[col.HeaderHovered] = imgui.ImVec4(0.23, 0.39, 0.28, 1)
-    c[col.HeaderActive] = imgui.ImVec4(0.20, 0.34, 0.24, 1)
-    c[col.CheckMark] = imgui.ImVec4(0.55, 0.91, 0.64, 1)
-    c[col.SliderGrab] = imgui.ImVec4(0.48, 0.79, 0.54, 1)
-    c[col.SliderGrabActive] = imgui.ImVec4(0.63, 0.94, 0.68, 1)
+    c[col.WindowBg] = imgui.ImVec4(0.035, 0.055, 0.060, 0.985)
+    c[col.ChildBg] = imgui.ImVec4(0.065, 0.090, 0.090, 0.98)
+    c[col.PopupBg] = imgui.ImVec4(0.045, 0.065, 0.065, 1)
+    c[col.Text] = imgui.ImVec4(0.92, 0.96, 0.93, 1)
+    c[col.TextDisabled] = imgui.ImVec4(0.48, 0.59, 0.56, 1)
+    c[col.Border] = imgui.ImVec4(0.19, 0.34, 0.29, 0.62)
+    c[col.FrameBg] = imgui.ImVec4(0.10, 0.15, 0.14, 1)
+    c[col.FrameBgHovered] = imgui.ImVec4(0.14, 0.23, 0.19, 1)
+    c[col.FrameBgActive] = imgui.ImVec4(0.17, 0.29, 0.23, 1)
+    c[col.Button] = imgui.ImVec4(0.12, 0.34, 0.25, 1)
+    c[col.ButtonHovered] = imgui.ImVec4(0.17, 0.47, 0.33, 1)
+    c[col.ButtonActive] = imgui.ImVec4(0.10, 0.28, 0.21, 1)
+    c[col.Header] = imgui.ImVec4(0.12, 0.29, 0.23, 1)
+    c[col.HeaderHovered] = imgui.ImVec4(0.17, 0.40, 0.30, 1)
+    c[col.HeaderActive] = imgui.ImVec4(0.15, 0.35, 0.26, 1)
+    c[col.CheckMark] = imgui.ImVec4(0.48, 0.96, 0.70, 1)
+    c[col.SliderGrab] = imgui.ImVec4(0.28, 0.72, 0.50, 1)
+    c[col.SliderGrabActive] = imgui.ImVec4(0.43, 0.92, 0.64, 1)
 end)
 
 imgui.OnFrame(function() return true end, function()
     local sw, sh = getScreenResolution()
     if menuOpen[0] then
-        imgui.SetNextWindowSize(imgui.ImVec2(math.min(430, sw - 24), math.min(520, sh - 36)), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(math.min(410, sw - 20), math.min(500, sh - 28)), imgui.Cond.FirstUseEver)
         imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-        if imgui.Begin(u8('AUTO CHOP  |  NEO'), menuOpen) then
-            imgui.TextColored(imgui.ImVec4(0.72, 0.88, 0.73, 1), u8('ТОЛЬКО АВТОМАТИЧЕСКОЕ ПИЛЕНИЕ'))
+        if imgui.Begin(u8('SAWMILL NEO  |  AUTO CHOP'), menuOpen) then
+            -- Branded header
+            imgui.BeginChild('saw_header', imgui.ImVec2(0, 76), true)
+            imgui.TextColored(imgui.ImVec4(0.48, 0.94, 0.69, 1), u8('SAWMILL  /  NEO'))
             imgui.SameLine()
-            imgui.TextDisabled('v0.1.0')
-            imgui.Separator()
-
-            imgui.BeginChild('status_card', imgui.ImVec2(0, 92), true)
-            imgui.TextDisabled(u8('СОСТОЯНИЕ'))
-            imgui.TextColored(statusColor(), autoEnabled[0] and (st.window and u8('ИНТЕРФЕЙС ОТКРЫТ') or u8('ОЖИДАНИЕ ИНТЕРФЕЙСА')) or u8('ОСТАНОВЛЕНО'))
-            imgui.TextDisabled(u8(st.lastAction))
+            imgui.TextDisabled('v0.2.0')
+            imgui.Spacing()
+            imgui.Text(u8('АВТОМАТИЧЕСКАЯ РУБКА'))
+            imgui.TextDisabled(u8('Только мини-игра лесопилки'))
             imgui.EndChild()
 
             imgui.Spacing()
-            imgui.BeginChild('stats_card', imgui.ImVec2(0, 74), true)
-            imgui.Columns(2, 'stats_cols', false)
-            imgui.TextDisabled(u8('ПОПАДАНИЯ'))
-            imgui.Text(tostring(st.hits))
-            imgui.NextColumn()
-            imgui.TextDisabled(u8('РАБОТАЕТ'))
-            imgui.Text(uptime())
-            imgui.Columns(1)
-            imgui.EndChild()
-
+            if imgui.Button(u8('ОБЗОР'), imgui.ImVec2((imgui.GetWindowWidth() - 42) / 2, 34)) then selectedTab[0] = 0 end
+            imgui.SameLine()
+            if imgui.Button(u8('НАСТРОЙКИ'), imgui.ImVec2((imgui.GetWindowWidth() - 42) / 2, 34)) then selectedTab[0] = 1 end
             imgui.Spacing()
-            if autoEnabled[0] then
-                if imgui.Button(u8('ОСТАНОВИТЬ АВТОРУБКУ'), imgui.ImVec2(-1, 42)) then toggleAuto() end
+
+            if selectedTab[0] == 0 then
+                imgui.BeginChild('saw_status', imgui.ImVec2(0, 106), true)
+                imgui.TextDisabled(u8('ТЕКУЩИЙ СТАТУС'))
+                imgui.Spacing()
+                imgui.TextColored(statusColor(), autoEnabled[0]
+                    and (st.window and u8('●  ИНТЕРФЕЙС ПИЛЕНИЯ ОТКРЫТ') or u8('●  ОЖИДАНИЕ ЛЕСОПИЛКИ'))
+                    or u8('●  АВТОРУБКА ПРИОСТАНОВЛЕНА'))
+                imgui.Spacing()
+                imgui.TextDisabled(u8(st.lastAction))
+                imgui.EndChild()
+
+                imgui.Spacing()
+                imgui.BeginChild('saw_stats', imgui.ImVec2(0, 78), true)
+                imgui.Columns(2, 'saw_stats_columns', false)
+                imgui.TextDisabled(u8('ПОПАДАНИЯ'))
+                imgui.TextColored(imgui.ImVec4(0.48, 0.94, 0.69, 1), tostring(st.hits))
+                imgui.NextColumn()
+                imgui.TextDisabled(u8('ВРЕМЯ РАБОТЫ'))
+                imgui.Text(uptime())
+                imgui.Columns(1)
+                imgui.EndChild()
+
+                imgui.Spacing()
+                if autoEnabled[0] then
+                    if imgui.Button(u8('Ⅱ   ОСТАНОВИТЬ АВТОРУБКУ'), imgui.ImVec2(-1, 44)) then toggleAuto() end
+                else
+                    if imgui.Button(u8('▶   ЗАПУСТИТЬ АВТОРУБКУ'), imgui.ImVec2(-1, 44)) then toggleAuto() end
+                end
+                imgui.Spacing()
+                imgui.TextDisabled(u8('Скрипт сам запускает действие и рассчитывает момент попадания.'))
+                if st.lastError ~= '' then
+                    imgui.TextColored(imgui.ImVec4(1, 0.40, 0.34, 1), u8(st.lastError))
+                end
             else
-                if imgui.Button(u8('ВКЛЮЧИТЬ АВТОРУБКУ'), imgui.ImVec2(-1, 42)) then toggleAuto() end
-            end
-
-            imgui.Spacing()
-            imgui.Text(u8('ТОЧНОСТЬ ПОПАДАНИЯ'))
-            imgui.TextDisabled(u8('Коррекция задержки под отклик устройства'))
-            imgui.PushItemWidth(-1)
-            imgui.SliderInt(u8('##timing'), timingOffset, -150, 150, '%d ms')
-            imgui.PopItemWidth()
-            imgui.TextDisabled(u8('Начни с 0 ms. Меняй значение только по результатам теста.'))
-
-            imgui.Spacing()
-            imgui.Separator()
-            imgui.TextDisabled(u8('Скрипт реагирует только на данные мини-игры лесопилки.'))
-            imgui.TextDisabled(u8('Поиск деревьев, ходьба и доставка отключены.'))
-            if st.lastError ~= '' then
-                imgui.TextColored(imgui.ImVec4(1, 0.42, 0.35, 1), u8(st.lastError))
+                imgui.BeginChild('saw_settings', imgui.ImVec2(0, 238), true)
+                imgui.TextDisabled(u8('КАЛИБРОВКА ПОПАДАНИЯ'))
+                imgui.Spacing()
+                imgui.Text(u8('Смещение задержки'))
+                imgui.TextDisabled(u8('Подстройка под отклик устройства'))
+                imgui.PushItemWidth(-1)
+                imgui.SliderInt(u8('##timing_offset'), timingOffset, -150, 150, '%d ms')
+                imgui.PopItemWidth()
+                imgui.Spacing()
+                imgui.TextDisabled(u8('Начни с 0 ms. Если удар проходит раньше или позже зоны, меняй значение небольшими шагами.'))
+                imgui.Spacing()
+                imgui.Separator()
+                imgui.TextDisabled(u8('СОСТАВ СБОРКИ'))
+                imgui.Text(u8('✓ Автоматическое пиление'))
+                imgui.Text(u8('✓ Расчёт случайной целевой зоны'))
+                imgui.Text(u8('✓ Управление запуском и остановкой'))
+                imgui.TextDisabled(u8('Поиск деревьев, перемещение и доставка отключены.'))
+                imgui.EndChild()
             end
         end
         imgui.End()
     elseif showFloating[0] then
-        imgui.SetNextWindowSize(imgui.ImVec2(168, 48), imgui.Cond.Always)
-        imgui.SetNextWindowPos(imgui.ImVec2(sw - 184, sh * 0.42), imgui.Cond.FirstUseEver)
-        imgui.Begin('##autochop_float', nil,
+        imgui.SetNextWindowSize(imgui.ImVec2(156, 46), imgui.Cond.Always)
+        imgui.SetNextWindowPos(imgui.ImVec2(sw - 172, sh * 0.42), imgui.Cond.FirstUseEver)
+        imgui.Begin('##saw_floating_button', nil,
             bit.bor(imgui.WindowFlags.NoTitleBar, imgui.WindowFlags.NoResize,
                 imgui.WindowFlags.NoScrollbar, imgui.WindowFlags.NoCollapse))
-        if imgui.Button(u8(autoEnabled[0] and 'SAW  •  AUTO CHOP' or 'SAW  •  PAUSED'), imgui.ImVec2(-1, 32)) then
+        if imgui.Button(u8(autoEnabled[0] and 'SAW  •  ACTIVE' or 'SAW  •  PAUSED'), imgui.ImVec2(-1, 31)) then
             menuOpen[0] = true
         end
         imgui.End()
     end
 end)
 
-sampRegisterChatCommand('autochop', function()
+sampRegisterChatCommand('saw', function()
     menuOpen[0] = not menuOpen[0]
 end)
 
