@@ -1,6 +1,6 @@
 script_name('Sawmill AutoChop Neo')
 script_author('Liberator')
-script_version('0.1.0')
+script_version('0.1.1')
 
 -- Автопиление без поиска деревьев, перемещения, тележек и прочих модулей.
 -- Использует события интерфейса лесопилки и механику попадания из SawmillBot Neo.
@@ -68,11 +68,12 @@ local function stageKey(g)
     }, ':')
 end
 
-local function performHit(g, serial)
-    if st.hitBusy or not autoEnabled[0] or not st.window then return end
+local function performHit(g)
+    if st.hitBusy or not autoEnabled[0] then return end
+    if type(g) ~= 'table' or g.my ~= 1 or g.cur ~= -1 then return end
     if type(g.start) ~= 'number' or type(g.width) ~= 'number'
         or type(g.speed) ~= 'number' or g.width <= 0 or g.speed <= 0 then
-        st.lastError = 'Некорректные данные мини-игры'
+        st.lastError = 'Сервер прислал неполные данные этапа'
         return
     end
 
@@ -80,31 +81,31 @@ local function performHit(g, serial)
     if st.lastKey == key then return end
     st.hitBusy = true
     st.lastKey = key
+    local target = math.floor(g.start + g.width / 2 + 0.5)
+    local percent = math.floor((target - g.start) / g.width * 100 + 0.5)
+    local travelMs = math.floor(target / g.speed + 0.5) * 75
+    local calibrated = math.max(0, travelMs + timingOffset[0])
 
     lua_thread.create(function()
         local ok, err = pcall(function()
-            -- Центр случайной целевой зоны — рассчитывается заново на каждом этапе.
-            local target = math.floor(g.start + g.width / 2 + 0.5)
-            local percent = math.floor((target - g.start) / g.width * 100 + 0.5)
-            -- Последовательность и базовая задержка сохранены из проверенной
-            -- механики исходного бота: открыть/запустить индикатор, затем отправить позицию.
+            -- Точная последовательность из оригинального hit(g):
+            -- пауза 400 мс -> команда 90 -> расчётное движение -> команда 91.
             wait(400)
-            if not running or not autoEnabled[0] or not st.window then return end
+            if not running or not autoEnabled[0] then return end
             lumberBtn(90)
 
-            local travelMs = math.floor(target / g.speed * 75 + 0.5)
-            local calibrated = math.max(0, travelMs + timingOffset[0])
             wait(calibrated)
-            if not running or not autoEnabled[0] or not st.window then return end
-
+            if not running or not autoEnabled[0] then return end
             lumberBtn(91, tostring(target) .. ', ' .. tostring(percent))
+
             st.hits = st.hits + 1
             st.lastStage = g.stage
-            log(('Этап %s: отправлено попадание в центр зоны'):format(tostring(g.stage or '?')))
+            log(('Этап %s: команда попадания отправлена'):format(tostring(g.stage or '?')))
         end)
         if not ok then
             st.lastError = tostring(err)
-            log('Ошибка обработки этапа')
+            st.lastKey = nil
+            log('Ошибка обработки этапа: ' .. tostring(err))
         end
         st.hitBusy = false
     end)
@@ -135,18 +136,12 @@ addEventHandler('onReceivePacket', function(id, bs)
                     st.game = nil
                     st.lastKey = nil
                     st.serial = st.serial + 1
-                    log('Интерфейс пиления открыт')
-                    if autoEnabled[0] then
-                        lua_thread.create(function()
-                            wait(200)
-                            if running and st.window then lumberBtn(92) end
-                        end)
-                    end
+                    log('Окно появилось — ожидаю состояние мини-игры')
                 elseif not st.window and wasOpen then
                     st.game = nil
                     st.lastKey = nil
                     st.serial = st.serial + 1
-                    log('Интерфейс пиления закрыт')
+                    log('Окно закрыто')
                 end
             elseif ev == 91 then
                 local g = {
@@ -160,8 +155,10 @@ addEventHandler('onReceivePacket', function(id, bs)
                 }
                 st.game = g
                 st.serial = st.serial + 1
-                if st.window and autoEnabled[0] and g.my == 1 and g.cur == -1 then
-                    performHit(g, st.serial)
+                if autoEnabled[0] and g.my == 1 and g.cur == -1 then
+                    performHit(g)
+                elseif g.my ~= 1 or g.cur ~= -1 then
+                    st.lastKey = nil
                 end
             end
         end
@@ -177,10 +174,10 @@ local function toggleAuto()
     autoEnabled[0] = not autoEnabled[0]
     if autoEnabled[0] then
         st.lastKey = nil
-        log(st.window and 'Авторубка включена' or 'Авторубка включена — жду интерфейс')
-        if st.window then
-            lua_thread.create(function() wait(150); if running and st.window then lumberBtn(92) end end)
-        end
+        log(st.game and st.game.my == 1 and st.game.cur == -1
+            and 'Авторубка включена — обрабатываю текущий этап'
+            or 'Авторубка включена — ожидаю следующий этап')
+        if st.game then performHit(st.game) end
     else
         log('Авторубка остановлена')
     end
